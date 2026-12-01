@@ -354,3 +354,18 @@ func TestGeneratedLinksAndAliases(t *testing.T) {
 		t.Errorf("alias of a generated page: status %d", rec.Code)
 	}
 }
+
+// Only generated pages carry params, so the manual's .filter(p => !p.params)
+// keeps every real page, in a page body and inside a template's params().
+func TestParamsOnlyOnGeneratedPages(t *testing.T) {
+	dir := writeSite(t, withFiles(taggedPosts(), map[string]string{
+		"_defaults.jsx": "siteURL = \"https://example.com\";\n",
+		"tags/[tag].jsx": "params(() => pages(\"posts\").filter(p => !p.params).flatMap(p => p.tags ?? []).map(tag => ({tag})));\n" +
+			"<p>{page.params.tag}</p>",
+		"index.jsx": `<p>{pages("**").map(p => p.slug + ":" + typeof p.params).join(",")}|{pages("**").filter(p => !p.params).map(p => p.slug).join(",")}</p>`,
+	}))
+	mustBuild(t, dir)
+	assertContains(t, readOut(t, dir, "index.html"),
+		"<p>a:undefined,b:undefined,go:object,web:object|a,b</p>")
+	assertContains(t, readOut(t, dir, "tags/web/index.html"), "<p>web</p>")
+}
