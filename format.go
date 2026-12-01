@@ -36,5 +36,27 @@ func SplitFrontmatter(src []byte) (Data, []byte, error) {
 	if err := yaml.Unmarshal(parts[1], &data); err != nil {
 		return nil, nil, err
 	}
+	for k, v := range data {
+		data[k] = stringKeyed(v)
+	}
 	return data, parts[2], nil
+}
+
+// stringKeyed converts the map[interface{}]interface{} values yaml.v2 decodes
+// nested maps to into map[string]any, at any depth and inside lists, so JSX
+// reads them as objects like the top-level keys.
+func stringKeyed(v any) any {
+	switch v := v.(type) {
+	case map[interface{}]interface{}:
+		m := make(map[string]any, len(v))
+		for k, e := range v {
+			m[fmt.Sprint(k)] = stringKeyed(e)
+		}
+		return m
+	case []any:
+		for i, e := range v {
+			v[i] = stringKeyed(e)
+		}
+	}
+	return v
 }
