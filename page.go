@@ -149,6 +149,16 @@ func (p *Page) Subpages() (subpages []*Page) {
 	return subpages
 }
 
+// dir returns the directory whose _globals.jsx and _defaults.jsx files are
+// the nearest that apply to the page: the directory itself for its index
+// page, and the parent directory for any other page.
+func (p *Page) dir() string {
+	if p.IsDir() {
+		return p.path
+	}
+	return filepath.Dir(p.path)
+}
+
 func (p *Page) loadGlobals() error {
 	// measureText is set before _globals.jsx runs, so helpers defined there
 	// (like a word wrapper) can call it.
@@ -156,7 +166,7 @@ func (p *Page) loadGlobals() error {
 
 	// find all _globals.jsx files in parent directories
 	var globalsFiles []string
-	dir := filepath.Dir(p.path)
+	dir := p.dir()
 	stop := false
 	for {
 		globalsPath := path.Join(dir, "_globals"+ExtJSX)
@@ -197,7 +207,7 @@ func (p *Page) loadGlobals() error {
 func (p *Page) loadDefaults() error {
 	// find all _defaults.jsx files in parent directories
 	var dataFiles []string
-	dir := filepath.Dir(p.path)
+	dir := p.dir()
 	stop := false
 	for {
 		dataPath := path.Join(dir, "_defaults"+ExtJSX)

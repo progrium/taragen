@@ -65,6 +65,33 @@ func TestDefaultsSetPageData(t *testing.T) {
 	assertContains(t, mustRender(t, dir, "blog"), "<li>A:blog</li>", "<li>B:custom</li>")
 }
 
+func TestSectionIndexGetsSectionGlobalsAndDefaults(t *testing.T) {
+	dir := writeSite(t, map[string]string{
+		"_globals.jsx":          `var color = "red";`,
+		"_defaults.jsx":         `var section = "main";`,
+		"blog/_globals.jsx":     `var color = "blue";`,
+		"blog/_defaults.jsx":    `var section = "blog";`,
+		"blog/index.jsx":        `<p>{color}|{page.section}</p>`,
+		"blog/post.jsx":         `<p>{color}|{page.section}</p>`,
+		"blog/2024/index.md":    "---\ntitle: Year\n---\n[[ page \"section\" ]]\n",
+		"blog/tags/[tag].jsx":   "params(() => [{ tag: \"go\" }]);\n<p>{color}|{page.section}</p>",
+		"blog/[year]/index.jsx": "params(() => [{ year: \"2025\" }]);\n<p>{color}|{page.section}</p>",
+		"index.jsx":             `<p>{color}|{page.section}</p>`,
+		"about.jsx":             `<p>{color}|{page.section}</p>`,
+	})
+	for pagepath, want := range map[string]string{
+		".":            "<p>red|main</p>",
+		"about":        "<p>red|main</p>",
+		"blog":         "<p>blue|blog</p>",
+		"blog/post":    "<p>blue|blog</p>",
+		"blog/2024":    "<p>blog</p>",
+		"blog/tags/go": "<p>blue|blog</p>",
+		"blog/2025":    "<p>blue|blog</p>",
+	} {
+		assertContains(t, mustRender(t, dir, pagepath), want)
+	}
+}
+
 func TestGlobalsAndDefaultsErrors(t *testing.T) {
 	for name, files := range map[string]map[string]string{
 		"globals syntax":      {"index.jsx": `<p/>`, "_globals.jsx": `var x = ;`},

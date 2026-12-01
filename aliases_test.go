@@ -70,11 +70,9 @@ func TestAliasDefaults(t *testing.T) {
 		"articles/bare/sub/page.md": "# Deep\n",
 	})
 	mustBuild(t, dir)
-	// articles/index.jsx is page /articles, whose directory is the root, so
-	// articles/_defaults.jsx doesn't apply to it (see the aliases Updates)
-	if exists(dir, "blog/index.html") {
-		t.Error("articles/_defaults.jsx should not apply to the articles index")
-	}
+	// articles/index.jsx is in articles/, so the section's defaults apply
+	// to it like any other page there
+	assertStub(t, readOut(t, dir, "blog/index.html"), "/articles")
 	assertStub(t, readOut(t, dir, "blog/2021/ngrok/index.html"), "/articles/2021/ngrok")
 	assertStub(t, readOut(t, dir, "blog/bare/sub/page/index.html"), "/articles/bare/sub/page")
 	// a page's own aliases replace the default
@@ -344,4 +342,13 @@ func TestServeRedirects(t *testing.T) {
 	if rec := serve(t, site, "/blog/2021/ngrok"); rec.Code != 404 {
 		t.Errorf("removed wildcard rule: expected 404, got %d", rec.Code)
 	}
+}
+
+func TestAliasDefaultsCollideWithRedirectForIndex(t *testing.T) {
+	dir := writeSite(t, map[string]string{
+		"articles/_defaults.jsx": `aliases = [page.path.replace(/^\/articles/, "/blog")]`,
+		"articles/index.jsx":     `<p>articles</p>`,
+		"_redirects":             "/blog /articles\n",
+	})
+	assertBuildError(t, dir, "route collision at /blog", "alias /blog of page /articles")
 }

@@ -205,7 +205,7 @@ Off-site targets are allowed only in `_redirects`, which the site author writes,
 ## Done criteria
 
 - [x] `TestAliasStub`: a page with `aliases: [/old/path]` builds `_public/old/path/index.html` with the refresh, canonical link, fallback link, and `noindex`, pointing at the page's path.
-- [~] `TestAliasDefaults`: an `articles/_defaults.jsx` deriving aliases from `page.path` gives every article and the `articles` index a stub under `/blog`, and bare directories get none. Waived for the index only: `articles/index.jsx` is page `/articles`, whose directory is the root, so `articles/_defaults.jsx` doesn't apply to it (see the 2026-11-12 update). Every article gets its stub and bare directories get none.
+- [x] `TestAliasDefaults`: an `articles/_defaults.jsx` deriving aliases from `page.path` gives every article and the `articles` index a stub under `/blog`, and bare directories get none.
 - [x] `TestAliasNormalize`: trailing slashes are removed, a string becomes a list, duplicates are dropped, `page.aliases` holds the normalized list, and `..`, `//`, `?`, and relative paths fail the build.
 - [x] `TestAliasEscaping`: a page path with `&` and `"` is escaped in the stub.
 - [x] `TestAliasExtension`: `/old.html` is written as is; an alias of `feed.xml.jsx` gets a copy with the feed's content.
@@ -236,3 +236,4 @@ Off-site targets are allowed only in `_redirects`, which the site author writes,
 
 - 2026-11-12: Implemented. `_defaults.jsx` applies to pages from the root down to the page's directory, and an index page's directory is its parent, so the `articles/_defaults.jsx` one-liner covers every article but not `/articles` itself; the redesign adds `aliases: /blog` to `articles/index.jsx` for that. A trial build of progrium.xyz with `blog/` moved to `articles/` wrote stubs for all 15 published `/blog/<year>/<slug>` posts and `/blog/archive`, a copy of the feed at `/blog/feed.xml`, and skipped the drafts.
 - 2026-11-12: Wildcard expansion uses the HTML page rows only, so `/blog/* /articles/:splat` doesn't copy `/articles/feed.xml` to `/blog/feed.xml`; an alias or a rule without a wildcard does that. Build prints `copied:` for alias and redirect copies and `redirect:` for stubs.
+- 2026-12-01: A directory's index page now counts as a page in that directory, so `articles/_defaults.jsx` and `articles/_globals.jsx` apply to `articles/index.jsx`, and the one-liner gives `/articles` the alias `/blog` as the Proposal section says. That lifts the `TestAliasDefaults` waiver. A site that set `aliases: /blog` on the index itself is unaffected; one that added `/blog /articles` to `_redirects` instead gets a route collision until that line is removed.
