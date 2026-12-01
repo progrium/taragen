@@ -407,3 +407,20 @@ func TestMoreErrorPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestNestedFrontmatterMaps(t *testing.T) {
+	dir := writeSite(t, map[string]string{
+		"_layout.jsx": `(content) => <main data-site={page.urls && page.urls.website}>{content}</main>`,
+		"projects/h9.md": "---\ntitle: h9\n" +
+			"urls:\n  website: https://h9.dev\n  mirrors:\n    eu: https://eu.h9.dev\n" +
+			"releases:\n  - name: first\n    notes: {stable: true}\n" +
+			"years:\n  2021: started\n" +
+			"tags: [plan9, h9]\n---\nhi\n",
+		"index.jsx": `<ul>{pages("projects").map(p => <li>
+			{p.urls.website}|{p.urls.mirrors.eu}|{p.releases[0].name}|{String(p.releases[0].notes.stable)}|{p.years["2021"]}|{p.tags.join(",")}
+		</li>)}</ul>`,
+	})
+	assertContains(t, mustRender(t, dir, "."),
+		"https://h9.dev|https://eu.h9.dev|first|true|started|plan9,h9")
+	assertContains(t, mustRender(t, dir, "projects/h9"), `<main data-site="https://h9.dev">`)
+}
