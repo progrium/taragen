@@ -120,7 +120,7 @@ func (p *rasterPool) wait() error {
 // page or output, skipping drafts.
 func (s *Site) generate(dest string, r *Route, pool *rasterPool) error {
 	if r.Draft() {
-		fmt.Println("skip draft:", r.URL)
+		fmt.Println("skip draft:", r.logName())
 		return nil
 	}
 	if r.Kind == RouteRedirect && !r.isCopy() && !stubbable(r.URL) {
@@ -158,7 +158,7 @@ func (s *Site) generate(dest string, r *Route, pool *rasterPool) error {
 				if err := os.WriteFile(targetPath, png, 0644); err != nil {
 					return err
 				}
-				fmt.Println("rendered:", r.File)
+				fmt.Println("rendered:", r.logName())
 				return nil
 			}
 			return nil
@@ -171,7 +171,7 @@ func (s *Site) generate(dest string, r *Route, pool *rasterPool) error {
 		if err := r.Output.writeText(f, out, data, contentType); err != nil {
 			return err
 		}
-		fmt.Println("rendered:", r.File)
+		fmt.Println("rendered:", r.logName())
 		return f.Close()
 	}
 
@@ -206,12 +206,21 @@ func (s *Site) generate(dest string, r *Route, pool *rasterPool) error {
 	if err != nil {
 		return err
 	}
-	if r.Kind == RoutePage {
-		fmt.Println("rendered:", r.Page.path)
-	} else {
-		fmt.Println("rendered:", r.File)
-	}
+	fmt.Println("rendered:", r.logName())
 	return f.Close()
+}
+
+// logName is how the build log names a route, whether it is rendered or
+// skipped: a page by its path, an output by its file, and an alias or
+// redirect by its URL, as their redirect: and copied: lines do.
+func (r *Route) logName() string {
+	switch r.Kind {
+	case RoutePage:
+		return r.Page.path
+	case RouteAlias, RouteRedirect:
+		return r.URL
+	}
+	return r.File
 }
 
 // AssetsDir is the root-level directory copied verbatim by build.

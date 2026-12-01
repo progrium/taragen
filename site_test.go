@@ -258,3 +258,30 @@ func captureStdout(t *testing.T, fn func()) string {
 	os.Stdout = orig
 	return <-done
 }
+
+func TestBuildLogNamesRoutesAlike(t *testing.T) {
+	dir := writeSite(t, map[string]string{
+		"_outputs/txt.jsx": `() => page.title`,
+		"index.jsx":        `<p>home</p>`,
+		"blog/a.md":        "---\ntitle: A\n---\na\n",
+		"blog/draft.md":    "---\ntitle: Draft\ndraft: true\naliases: [/old-draft]\n---\nd\n",
+	})
+	out, err := buildOutput(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// a skipped route is named the way a rendered one is: a page by its
+	// path and an output by its file, both without a leading slash
+	for _, want := range []string{
+		"rendered: .\n",
+		"rendered: blog/a\n",
+		"rendered: blog/a.txt\n",
+		"skip draft: blog/draft\n",
+		"skip draft: blog/draft.txt\n",
+		"skip draft: /old-draft\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+}
