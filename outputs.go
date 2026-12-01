@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/dop251/goja"
-	"github.com/yosssi/gohtml"
 )
 
 // OutputsDir is the directory that holds output templates, in any directory
@@ -206,8 +205,7 @@ func (o *Output) writeText(w io.Writer, out []byte, data Data, contentType strin
 		}
 	}
 	if isHTML(contentType) {
-		gohtml.Condense = true
-		out = gohtml.FormatBytes(out)
+		out = formatHTML(out)
 	}
 	_, err = w.Write(out)
 	return err

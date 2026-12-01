@@ -1,6 +1,7 @@
 package taragen
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/yosssi/gohtml"
+	"golang.org/x/net/html"
 )
 
 type Data map[string]any
@@ -451,9 +453,91 @@ func (p *Page) Render(w io.Writer) (err error) {
 		return
 	}
 	if p.ContentType() == "text/html" {
-		gohtml.Condense = true
-		out = gohtml.FormatBytes(out)
+		out = formatHTML(out)
 	}
 	_, err = w.Write(out)
 	return
+}
+
+// inlineTags are the elements that sit in a line of text. gohtml moves any
+// other element to a line of its own, and a browser renders that line break
+// as a space, so these are kept on the line of the text around them.
+// <br> isn't one of them: space around a line break doesn't render.
+var inlineTags = []string{
+	"a", "abbr", "acronym", "audio", "b", "bdi", "bdo", "big", "button",
+	"canvas", "cite", "code", "data", "del", "dfn", "em", "embed", "font", "i",
+	"iframe", "img", "input", "ins", "kbd", "label", "mark", "meter", "object",
+	"output", "progress", "q", "rp", "rt", "ruby", "s", "samp", "small", "span",
+	"strike", "strong", "sub", "sup", "time", "tt", "u", "var", "video", "wbr",
+}
+
+func init() {
+	gohtml.Condense = true
+	for _, tag := range inlineTags {
+		gohtml.InlineTags[tag] = true
+	}
+	// gohtml's default moves an inline element whose opening tag is over 40
+	// bytes, like a link with a long href, to its own line
+	gohtml.InlineTagMaxLength = 1 << 30
+}
+
+// inlineSpace stands in for a space between two inline elements while gohtml
+// formats the page. It has no whitespace, so gohtml keeps it as text.
+const inlineSpace = "\ue000taragen-space\ue000"
+
+// formatHTML normalizes the indentation of rendered HTML. It adds no space
+// between text and the inline elements in it, and keeps the space between
+// two inline elements, which gohtml would drop.
+func formatHTML(out []byte) []byte {
+	out = gohtml.FormatBytes(markInlineSpaces(out))
+	return bytes.ReplaceAll(out, []byte(inlineSpace), []byte(" "))
+}
+
+// markInlineSpaces replaces the whitespace between two inline tags, such as
+// the space in "<kbd>Ctrl</kbd> <kbd>C</kbd>", with inlineSpace. gohtml drops
+// text that is only whitespace, which is right between blocks and joins the
+// elements here. Text inside <pre> is left alone; gohtml doesn't format it.
+func markInlineSpaces(src []byte) []byte {
+	type token struct {
+		raw    []byte
+		inline bool // a tag of an inline element
+		space  bool // text that is only whitespace
+	}
+	var tokens []token
+	pre := 0
+	z := html.NewTokenizer(bytes.NewReader(src))
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			if z.Err() != io.EOF {
+				return src
+			}
+			break
+		}
+		t := token{raw: bytes.Clone(z.Raw())}
+		switch tt {
+		case html.TextToken:
+			t.space = pre == 0 && len(bytes.TrimSpace(t.raw)) == 0
+		case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
+			name, _ := z.TagName()
+			t.inline = gohtml.InlineTags[string(name)]
+			if string(name) == "pre" {
+				if tt == html.StartTagToken {
+					pre++
+				} else if tt == html.EndTagToken && pre > 0 {
+					pre--
+				}
+			}
+		}
+		tokens = append(tokens, t)
+	}
+	var out bytes.Buffer
+	for i, t := range tokens {
+		if t.space && i > 0 && i < len(tokens)-1 && tokens[i-1].inline && tokens[i+1].inline {
+			out.WriteString(inlineSpace)
+			continue
+		}
+		out.Write(t.raw)
+	}
+	return out.Bytes()
 }
